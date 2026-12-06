@@ -218,15 +218,15 @@ const dayA = [
     name: "Grounded rotation (seated, tall-kneeling or quadruped)",
     dose: "2–3 × 8 per side",
     cues: [
-      "Pick the position that feels best on the knee: seated, quadruped, or tall-kneeling if the knee is happy",
-      "Unweighted. Rotate through the mid-back and hips, eyes following the turn",
+      "Default: on all fours, one hand behind your head, rotate the elbow down under you then up to the ceiling; or seated cross-legged with arms crossed on the chest",
+      "Unweighted. Eyes follow the elbow or the turn. Tall-kneeling only if the knee is happy",
       "Keep the planted knee quiet — no twisting over a bent, loaded knee",
       "Pain-free range only, especially on the right shoulder"
     ],
     mistake: "Yanking the shoulder or pivoting on a planted, bent knee.",
     knee: "Prefer seated or quadruped. Skip tall-kneeling if the knee objects, and don't twist on the sore side.",
     links: [
-      { title: "Thread The Needle For Thoracic Rotation", site: "YouTube · Elite Performance Institute", href: yt("7C8-zj3nRro") }
+      { title: "Quadruped Thoracic Rotation Tutorial", site: "YouTube · HNL Movement", href: yt("mGtD0v5uOiQ") }
     ],
   }
 ];
@@ -664,15 +664,15 @@ const mobility = [
     name: "Grounded rotation (seated, tall-kneeling or quadruped)",
     dose: "2–3 × 8 per side",
     cues: [
-      "Pick the position that feels best on the knee: seated, quadruped, or tall-kneeling if the knee is happy",
-      "Unweighted. Rotate through the mid-back and hips, eyes following the turn",
+      "Default: on all fours, one hand behind your head, rotate the elbow down under you then up to the ceiling; or seated cross-legged with arms crossed on the chest",
+      "Unweighted. Eyes follow the elbow or the turn. Tall-kneeling only if the knee is happy",
       "Keep the planted knee quiet — no twisting over a bent, loaded knee",
       "Pain-free range only, especially on the right shoulder"
     ],
     mistake: "Yanking the shoulder or pivoting on a planted, bent knee.",
     knee: "Prefer seated or quadruped. Skip tall-kneeling if the knee objects, and don't twist on the sore side.",
     links: [
-      { title: "Thread The Needle For Thoracic Rotation", site: "YouTube · Elite Performance Institute", href: yt("7C8-zj3nRro") }
+      { title: "Quadruped Thoracic Rotation Tutorial", site: "YouTube · HNL Movement", href: yt("mGtD0v5uOiQ") }
     ],
   },
   {
@@ -818,15 +818,15 @@ const travelKB = [
     name: "Grounded rotation (seated, tall-kneeling or quadruped)",
     dose: "2 × 8 per side",
     cues: [
-      "Pick the position that feels best on the knee: seated, quadruped, or tall-kneeling if the knee is happy",
-      "Unweighted. Rotate through the mid-back and hips, eyes following the turn",
+      "Default: on all fours, one hand behind your head, rotate the elbow down under you then up to the ceiling; or seated cross-legged with arms crossed on the chest",
+      "Unweighted. Eyes follow the elbow or the turn. Tall-kneeling only if the knee is happy",
       "Keep the planted knee quiet — no twisting over a bent, loaded knee",
       "Pain-free range only, especially on the right shoulder"
     ],
     mistake: "Yanking the shoulder or pivoting on a planted, bent knee.",
     knee: "Prefer seated or quadruped. Skip tall-kneeling if the knee objects, and don't twist on the sore side.",
     links: [
-      { title: "Thread The Needle For Thoracic Rotation", site: "YouTube · Elite Performance Institute", href: yt("7C8-zj3nRro") }
+      { title: "Quadruped Thoracic Rotation Tutorial", site: "YouTube · HNL Movement", href: yt("mGtD0v5uOiQ") }
     ],
   },
   {
