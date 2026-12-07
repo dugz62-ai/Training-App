@@ -1,6 +1,6 @@
 // Simple offline cache: app shell is cache-first, refreshed in the background.
-const CACHE = 'training-v1.6';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './manifest.json',
+const CACHE = 'training-v1.7';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './targets.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

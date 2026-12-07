@@ -54,7 +54,11 @@ h3 { font-size: 16px; margin: 0; }
 .noteshead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; }
 .noteshead h3 { margin: 0; }
 .dose { color: var(--accent); font-weight: 600; font-size: 14px; margin-top: 2px; }
+.targetline { font-size: 14px; font-weight: 650; margin-top: 3px; }
 .last { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.badge { display: inline-block; margin-left: 6px; font-size: 11px; line-height: 1.3; font-weight: 700; padding: 2px 7px; border-radius: 999px; vertical-align: 2px; }
+.badge.hit { background: var(--good); color: #052e1c; }
+.badge.beat { background: var(--accent); color: var(--accent-ink); }
 .howbtn { flex: none; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card2); font-size: 14px; }
 .how { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 15px; }
 .card.open .how { display: block; }
@@ -68,7 +72,13 @@ h3 { font-size: 16px; margin: 0; }
 .sets { margin-top: 10px; display: grid; gap: 8px; }
 .setrow { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 8px; align-items: center; }
 .setrow.one { grid-template-columns: 34px 1fr; }
+.setrow.tracked { grid-template-columns: 28px 1fr 1fr 26px; }
+.setrow.one.tracked { grid-template-columns: 28px 1fr 26px; }
 .setno { color: var(--muted); font-size: 14px; text-align: center; }
+.mark { text-align: center; font-size: 18px; font-weight: 800; line-height: 1; }
+.mark.hit { color: var(--good); }
+.mark.beat { color: var(--accent); }
+.mark.miss { color: var(--muted); font-weight: 650; }
 .field { position: relative; }
 .field input { width: 100%; min-height: var(--tap); border-radius: 10px; border: 1px solid var(--line); background: var(--bg); padding: 8px 44px 8px 12px; font-size: 18px; font-variant-numeric: tabular-nums; }
 .field input:focus { outline: 2px solid var(--accent); border-color: transparent; }
