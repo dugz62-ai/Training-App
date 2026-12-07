@@ -84,6 +84,22 @@ const SESSIONS = {
   P: { label: 'PADDLE + MOBILITY', title: 'Paddle conditioning + mobility', short: 'Paddle', gym: false, items: [...EX.intervals, ...EX.mobility] },
   M: { label: 'MOBILITY / YOGA', title: 'Mobility & yoga (or rest)', short: 'Mobility/yoga', gym: false, items: [...EX.mobility, YOGA] },
 };
+// Targets live on the exercise object from the session that owns it, so Day A and
+// Travel can share a name and still have different numbers.
+const targetMap = new WeakMap();
+(function bindTargets() {
+  const groups = [
+    ['dayA', EX.dayA], ['dayB', EX.dayB], ['dayC', EX.dayC],
+    ['intervals', EX.intervals], ['mobility', EX.mobility], ['travelKB', EX.travelKB],
+    ['yoga', [YOGA]],
+  ];
+  const all = window.TARGETS || {};
+  for (const [key, list] of groups) {
+    const group = all[key] || {};
+    for (const ex of list) if (group[ex.name]) targetMap.set(ex, group[ex.name]);
+  }
+})();
+const targetOf = (ex) => targetMap.get(ex) || null;
 const WEEK = [ // Mon..Sun
   ['Mon', 'A'], ['Tue', 'P'], ['Wed', 'B'], ['Thu', 'P'], ['Fri', 'C'], ['Sat', 'M'], ['Sun', 'M'],
 ];
@@ -262,10 +278,88 @@ function kgInDose(dose, singleOnly) {
 function logCount(ex) {
   const [type, specN] = specOf(ex);
   if (type === 'done' || type === 'int' || type === 'min') return specN;
+  const t = targetOf(ex);
+  if (t && t.sets != null) return t.setsHigh ? Math.max(specN, t.sets, t.setsHigh) : t.sets;
   const parsed = parseWork(ex.dose, type);
   if (!parsed || parsed.sets == null) return specN;
   if (parsed.setsHigh) return Math.max(specN, parsed.setsHigh);
   return parsed.sets;
+}
+function targetParsed(t) {
+  const work = t.reps ?? t.seconds ?? t.rounds ?? t.minutes;
+  return { sets: t.sets, setsHigh: t.setsHigh || null, work: work == null ? '' : String(work), level: '' };
+}
+function explicitTargetWeight(t) {
+  if (!t || t.weight == null || t.weightHigh != null) return '';
+  return String(t.weight);
+}
+const EACH_WORD = { side: 'per side', arm: 'per arm', way: 'each way' };
+function rangeText(low, high) { return high != null && high !== low ? low + '–' + high : String(low); }
+function formatTarget(t) {
+  if (t.minutes != null) return 'Target: ' + rangeText(t.minutes, t.minutesHigh) + ' min';
+  if (t.rounds != null) return 'Target: ' + rangeText(t.rounds, t.roundsHigh) + ' rounds';
+  const sets = t.setsHigh ? t.sets + '–' + t.setsHigh : String(t.sets);
+  let work = '', unit = '';
+  if (t.seconds != null) { work = rangeText(t.seconds, t.secondsHigh); unit = 's'; }
+  else if (t.reps != null) work = rangeText(t.reps, t.repsHigh);
+  const each = EACH_WORD[t.each] ? ' ' + EACH_WORD[t.each] : '';
+  const load = t.weight == null ? '' : (t.weightHigh != null ? t.weight + '–' + t.weightHigh : String(t.weight)) + ' kg · ';
+  return 'Target: ' + load + sets + '×' + work + unit + each;
+}
+function targetLabel(ex) {
+  const t = targetOf(ex);
+  return t ? formatTarget(t) : 'Target: ' + ex.dose;
+}
+function trackable(t) {
+  return !!(t && (t.reps != null || t.seconds != null || t.rounds != null || t.minutes != null));
+}
+// A single-arm or alternating log of at least twice the per-side target is the
+// total for both arms (or both ways). Compare half of it with the per-side target.
+function comparableWork(logged, goal, each) {
+  if (each && goal > 0 && logged + 1e-9 >= goal * 2) return logged / 2;
+  return logged;
+}
+function judgeSet(set, t) {
+  if (!trackable(t) || !set || !filled(set.r)) return null;
+  const goal = t.reps ?? t.seconds ?? t.rounds ?? t.minutes;
+  const goalHigh = t.repsHigh ?? t.secondsHigh ?? t.roundsHigh ?? t.minutesHigh;
+  const logged = num(set.r);
+  if (goal == null || logged == null) return null;
+  const compared = comparableWork(logged, goal, t.each);
+  if (compared + 1e-6 < goal) return 'miss';
+  let beat = compared > (goalHigh != null ? goalHigh : goal) + 1e-6;
+  if (t.weight != null) {
+    if (!filled(set.w)) return 'miss';
+    const w = num(set.w);
+    if (w == null || w + 1e-6 < t.weight) return 'miss';
+    const top = t.weightHigh != null ? t.weightHigh : t.weight;
+    if (w > top + 1e-6) beat = true;
+  }
+  return beat ? 'beat' : 'hit';
+}
+function overallMark(sets, t) {
+  if (!trackable(t)) return null;
+  const need = t.sets || (sets || []).length;
+  const kinds = [];
+  for (let i = 0; i < need; i++) {
+    const kind = judgeSet((sets || [])[i], t);
+    if (kind !== 'hit' && kind !== 'beat') return null;
+    kinds.push(kind);
+  }
+  for (let i = need; i < (sets || []).length; i++) {
+    if (!filled(sets[i] && sets[i].r)) continue;
+    const kind = judgeSet(sets[i], t);
+    if (kind !== 'hit' && kind !== 'beat') return null;
+    kinds.push(kind);
+  }
+  if (!kinds.length) return null;
+  return kinds.every((k) => k === 'beat') ? 'beat' : 'hit';
+}
+const MARK_GLYPH = { hit: '✓', beat: '↑', miss: '–' };
+const MARK_LABEL = { hit: 'Hit target', beat: 'Beat target', miss: 'Short of target' };
+function markSpan(kind) {
+  if (!kind) return '<span class="mark"></span>';
+  return `<span class="mark ${kind}" aria-label="${MARK_LABEL[kind]}">${MARK_GLYPH[kind]}</span>`;
 }
 function applyParsed(sets, mask, parsed, n, weight) {
   if (!parsed || !parsed.work) return false;
@@ -285,8 +379,9 @@ function suggestionFor(ex, date) {
   const sets = blankSets(n);
   const mask = sets.map(() => ({ w: false, r: false }));
   if (type === 'done') return { sets: null, mask: null };
-  const parsed = parseWork(ex.dose, type);
-  const explicit = (type === 'wr' || type === 'ws') ? kgInDose(ex.dose, true) : '';
+  const programmed = targetOf(ex);
+  const parsed = programmed ? targetParsed(programmed) : parseWork(ex.dose, type);
+  const explicit = programmed ? explicitTargetWeight(programmed) : ((type === 'wr' || type === 'ws') ? kgInDose(ex.dose, true) : '');
   if (explicit && applyParsed(sets, mask, parsed, n, explicit)) return { sets, mask };
   const last = lastEntry(ex.name, date);
   const lastSets = last && last.entry.sets ? last.entry.sets.filter((s) => filled(s.r)) : [];
@@ -305,7 +400,9 @@ function suggestionFor(ex, date) {
     }
     return { sets, mask };
   }
-  const doseW = (type === 'wr' || type === 'ws') ? kgInDose(ex.dose, false) : '';
+  const doseW = programmed
+    ? (programmed.weight != null && (type === 'wr' || type === 'ws') ? String(programmed.weight) : '')
+    : ((type === 'wr' || type === 'ws') ? kgInDose(ex.dose, false) : '');
   applyParsed(sets, mask, parsed, n, doseW);
   return { sets, mask };
 }
@@ -580,6 +677,7 @@ function applyVoice(box) {
     if (rIn) { rIn.value = s.r; rIn.classList.remove('prefill'); }
     if (vMask && vMask[i]) { vMask[i].w = false; vMask[i].r = false; }
   });
+  paintCard(card);
   saveDraft(cur.key, cur);
   box.hidden = true;
   toast('Logged — check the sets');
@@ -639,6 +737,10 @@ function exCard(ex, opts = {}) {
   const lastTxt = last ? entryText({ name: last.name || ex.name }, last.entry) : '';
   const lastSets = last ? (last.entry.sets || []).filter((s) => filled(s.r)) : [];
   const mask = (prefillMask && prefillMask[ex.name]) || [];
+  const programmed = targetOf(ex);
+  const tracked = trackable(programmed);
+  const overall = tracked ? overallMark(e.sets, programmed) : null;
+  const badge = overall === 'beat' ? '<span class="badge beat">Above target</span>' : overall === 'hit' ? '<span class="badge hit">On target</span>' : '';
   let body = '';
   if (type === 'done') {
     body = `<label class="check"><input type="checkbox" data-done ${e.done ? 'checked' : ''}> Done</label>`;
@@ -647,11 +749,13 @@ function exCard(ex, opts = {}) {
       const ph = lastSets[i] ? lastSets[i].r : '';
       const mw = mask[i] && mask[i].w;
       const mr = mask[i] && mask[i].r;
+      const mark = tracked ? markSpan(judgeSet(s, programmed)) : '';
+      const rowCls = 'setrow' + (type === 'wr' || type === 'ws' || type === 'int' ? '' : ' one') + (tracked ? ' tracked' : '');
       if (type === 'wr' || type === 'ws' || type === 'int') {
         const rw = type === 'int' ? field(type, i, 'r', s.r, ph, mr) + field(type, i, 'w', s.w, '', mw) : field(type, i, 'w', s.w, '', mw) + field(type, i, 'r', s.r, ph, mr);
-        return `<div class="setrow"><div class="setno">${type === 'int' ? '' : i + 1}</div>${rw}</div>`;
+        return `<div class="${rowCls}" data-setrow="${i}"><div class="setno">${type === 'int' ? '' : i + 1}</div>${rw}${mark}</div>`;
       }
-      return `<div class="setrow one"><div class="setno">${type === 'min' ? '' : i + 1}</div>${field(type, i, 'r', s.r, ph, mr)}</div>`;
+      return `<div class="${rowCls}" data-setrow="${i}"><div class="setno">${type === 'min' ? '' : i + 1}</div>${field(type, i, 'r', s.r, ph, mr)}${mark}</div>`;
     }).join('');
     body = `<div class="sets">${rows}</div>`;
   }
@@ -663,7 +767,8 @@ function exCard(ex, opts = {}) {
   const mic = type === 'done' ? '' : `<button type="button" class="micbtn" data-mic aria-pressed="false" aria-label="Log ${esc(ex.name)} by voice">🎤</button>`;
   const links = ex.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">▶ ${esc(l.title)}<small>${esc(l.site)}</small></a>`).join('');
   return `<div class="card ex ${type === 'done' && e.done ? 'done' : ''}" data-ex="${esc(ex.name)}">
-    <div class="exhead"><div><h3>${esc(ex.name)}</h3><div class="dose">${esc(ex.dose)}</div>
+    <div class="exhead"><div><h3>${esc(ex.name)}${badge}</h3><div class="dose">${esc(ex.dose)}</div>
+      <div class="targetline">${esc(targetLabel(ex))}</div>
       ${lastTxt ? `<div class="last">Last time: ${esc(lastTxt)} <span class="muted">(${esc(last.date)})</span></div>` : (type !== 'done' && !opts.noLast ? '<div class="last">Last time: –</div>' : '')}</div>
       <div class="exbtns">${mic}<button type="button" class="howbtn" data-how aria-expanded="false">How to ▾</button></div></div>
     ${body}
@@ -726,9 +831,39 @@ function onSessionInput(e) {
       t.classList.remove('prefill');
       const row = cur._prefill && cur._prefill[card.dataset.ex] && cur._prefill[card.dataset.ex][i];
       if (row) row[k] = false;
+      paintCard(card);
     }
   }
   saveDraft(cur.key, cur);
+}
+function exerciseOnCard(card) {
+  if (!cur) return null;
+  const def = SESSIONS[cur.key];
+  return sessionWarmup(def).concat(def.items).find((ex) => ex.name === card.dataset.ex) || null;
+}
+function paintCard(card) {
+  const ex = exerciseOnCard(card);
+  const t = ex && targetOf(ex);
+  if (!trackable(t)) return;
+  const sets = (cur.entries[ex.name] && cur.entries[ex.name].sets) || [];
+  card.querySelectorAll('[data-setrow]').forEach((row) => {
+    const kind = judgeSet(sets[+row.dataset.setrow], t);
+    const m = row.querySelector('.mark');
+    if (!m) return;
+    m.className = 'mark' + (kind ? ' ' + kind : '');
+    m.textContent = kind ? MARK_GLYPH[kind] : '';
+    if (kind) m.setAttribute('aria-label', MARK_LABEL[kind]); else m.removeAttribute('aria-label');
+  });
+  const overall = overallMark(sets, t);
+  let badge = card.querySelector('.badge');
+  if (!badge && overall) {
+    badge = document.createElement('span');
+    card.querySelector('h3').appendChild(badge);
+  }
+  if (!badge) return;
+  badge.className = 'badge' + (overall ? ' ' + overall : '');
+  badge.textContent = overall === 'beat' ? 'Above target' : overall === 'hit' ? 'On target' : '';
+  badge.hidden = !overall;
 }
 
 function saveSession() {
@@ -881,5 +1016,5 @@ window.addEventListener('hashchange', route);
 route();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__dt = { sessionText, load, parseVoice, parseWork, suggestionFor, logCount, kgInDose }; // for testing
+window.__dt = { sessionText, load, parseVoice, parseWork, suggestionFor, logCount, kgInDose, formatTarget, judgeSet, overallMark, targetOf, comparableWork }; // for testing
 })();
