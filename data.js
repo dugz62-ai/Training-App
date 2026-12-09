@@ -79,7 +79,7 @@ const warmupA = [
 const dayA = [
   {
     name: "Single-arm incline dumbbell press",
-    dose: "4 × 8–10 each side",
+    dose: "4 × 10 each side @ 17.5 kg",
     cues: [
       "Bench at 30–45°, free hand braced on the bench or hip",
       "Ribs down — don't let the torso twist toward the working side",
@@ -94,7 +94,7 @@ const dayA = [
   },
   {
     name: "Chest-supported row",
-    dose: "4 × 10",
+    dose: "4 × 12 @ 22 kg",
     cues: [
       "Chest stays glued to the pad",
       "Let the arms hang so the shoulder blades stretch forward",
@@ -109,8 +109,9 @@ const dayA = [
   },
   {
     name: "Flat barbell bench press",
-    dose: "3 × 8",
+    dose: "3 × 8 @ 45 kg",
     cues: [
+      "Open with a ramp set of 40 kg × 8, then the working sets at 45 kg",
       "Eyes under the bar, grip a bit wider than shoulders",
       "Shoulder blades squeezed back and down",
       "Lower to the lower chest with elbows at about 45°",
@@ -124,10 +125,9 @@ const dayA = [
   },
   {
     name: "Flat or high-to-low cable fly",
-    dose: "3 × 12, pain-free range",
+    dose: "3 × 12 @ 7.5–10 kg, flat or high-to-low only",
     cues: [
-      "Flat cable fly, or pulleys set high and sweep down (high-to-low)",
-      "Skip low-to-high — it hurts the right shoulder",
+      "Flat, or high-to-low only. No low-to-high — it irritates the right shoulder",
       "Slight fixed elbow bend. Stop inside a pain-free range",
       "If the cable still niggles, do a flat dumbbell fly instead"
     ],
@@ -170,7 +170,7 @@ const dayA = [
   },
   {
     name: "KB single-arm floor press",
-    dose: "Finisher, 3 rounds: × 10 each arm",
+    dose: "Finisher, 3 rounds: × 12 each arm @ 16 kg",
     cues: [
       "Lie on the floor, upper arm at about 45° from your body",
       "Wrist straight, bell sitting over the forearm",
@@ -235,7 +235,7 @@ const dayA = [
 const dayB = [
   {
     name: "Lat pulldown or assisted pull-up",
-    dose: "4 × 8–10",
+    dose: "4 × 8–10 @ 45 kg",
     cues: [
       "Grip a bit wider than shoulders, thighs under the pad",
       "Slight lean back, chest up",
@@ -251,7 +251,7 @@ const dayB = [
   },
   {
     name: "Seated dumbbell shoulder press",
-    dose: "3 × 10",
+    dose: "3 × 12 @ 12 kg",
     cues: [
       "Back supported, bench upright or slightly reclined",
       "Start with dumbbells at ear height, elbows slightly forward",
@@ -267,7 +267,7 @@ const dayB = [
   },
   {
     name: "Single-arm kettlebell row",
-    dose: "3 × 10 per arm · alternate KB and DB week to week",
+    dose: "3 × 10 per arm @ 22 kg · alternate KB and DB week to week",
     cues: [
       "Hinge with a flat back, free hand on a bench",
       "Torso square to the floor",
@@ -283,7 +283,7 @@ const dayB = [
   },
   {
     name: "Straight-arm cable pulldown",
-    dose: "3 × 15",
+    dose: "3 × 12 @ 17.5 kg",
     cues: [
       "High pulley, bar or rope, step back",
       "Slight hip hinge, small fixed elbow bend",
@@ -360,15 +360,15 @@ const dayB = [
   },
   {
     name: "Inverted-row isometric holds",
-    dose: "3 × 20–30s",
+    dose: "Chest-height bar or rings, knees bent, feet flat: 3 × 10–15s hold, then 3 × 5 slow lowers",
     cues: [
-      "Bar, Smith machine or straps at about waist height; body in a straight line",
-      "Pull the chest to the bar, elbows back, shoulder blades squeezed",
-      "Hold the top, or a mid-range position if the top bothers the right shoulder",
-      "Breathe steadily. Raise the bar (more upright) to make it easier"
+      "Bar, rings or straps about chest height. Knees bent, feet flat on the floor",
+      "Pull the chest to the bar, shoulder blades squeezed, and hold. Log that hold in seconds",
+      "Then 5 slow lowers, taking 3–5 seconds to come down",
+      "Each week, lower the bar a notch or straighten the legs, until you can hold 20–30s at hip height"
     ],
-    mistake: "Letting the hips sag, or holding with a shrugged neck and no squeeze in the back.",
-    knee: "Heels on the floor. Don't jump up to the bar or drop off it.",
+    mistake: "Letting the hips sag, or dropping through the lower instead of controlling it.",
+    knee: "Feet stay flat. Don't jump up to the bar or drop off it.",
     links: [
       { title: "35 second isometric hold with chest to bar", site: "YouTube", href: yt("4R9PzfMkrqA") }
     ],
@@ -568,15 +568,15 @@ const dayC = [
 const intervals = [
   {
     name: "Seated battle ropes",
-    dose: "3–4 × 45s, rest 45–60s. You've done 3 × 45s.",
+    dose: "4 × 45–50s, rest 45–60s",
     cues: [
-      "Sit tall, one rope end in each hand",
+      "Sit tall, or half-kneel if the knee is happy. One rope end in each hand",
       "Alternating waves, shoulders down",
       "Torso stays still — drive the waves from the shoulders",
       "Rest 45–60s. Log each work interval in seconds"
     ],
-    mistake: "Rocking the torso or kneeling on the sore knee.",
-    knee: "Stay seated so the right knee takes no load. Bend the knees slightly if a long sit pulls on them.",
+    mistake: "Rocking the torso, or half-kneeling on a knee that feels unstable.",
+    knee: "Seated keeps the right knee unloaded. Half-kneeling is fine only if that knee feels stable. Stop if it doesn't.",
     links: [
       { title: "Battle Rope Seated Waves", site: "YouTube · Dangerously Fit", href: yt("BMS0bK7w4Io") }
     ],
