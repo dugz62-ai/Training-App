@@ -21,6 +21,7 @@ const SPEC = {
   'Prone Y-T-W raises (bodyweight)': ['r', 2, 'Y-T-W'],
   'Prone cobra hold': ['s', 3, 'Cobra hold'], // retired
   'Lat pulldown or assisted pull-up': ['wr', 4, 'Lat pulldown'],
+  'Strict pull-up': ['wr', 4, 'Strict pull-up'],
   'Seated dumbbell shoulder press': ['wr', 3, 'Seated DB shoulder press'],
   'Single-arm kettlebell row': ['wr', 3, 'KB single-arm row'],
   'Suitcase hold': ['ws', 3, 'Suitcase hold'], // retired; static hold, kept so old logs format
@@ -28,6 +29,7 @@ const SPEC = {
   'Overhead KB hold': ['ws', 3, 'Overhead KB hold'], // retired
   'Straight-arm cable pulldown': ['wr', 3, 'Straight-arm pulldown'],
   'Cable external rotation': ['wr', 3, 'Cable ext rotation'],
+  'Face pull': ['wr', 3, 'Face pull'],
   'KB side bends': ['ws', 3, 'KB side bends'],
   'Hollow hold': ['s', 3, 'Hollow hold'],
   'Single-arm plank': ['s', 3, 'Single-arm plank'],

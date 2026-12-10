@@ -35,10 +35,12 @@ window.TARGETS = {
   },
   dayB: {
     "Lat pulldown or assisted pull-up": { sets: 4, reps: 8, repsHigh: 10, weight: 45 },
+    "Strict pull-up": { sets: 4, reps: 6 },
     "Seated dumbbell shoulder press": { sets: 3, reps: 12, weight: 12 },
     "Single-arm kettlebell row": { sets: 3, reps: 10, weight: 22, each: "arm" },
     "Straight-arm cable pulldown": { sets: 3, reps: 12, weight: 17.5 },
     "Cable external rotation": { sets: 3, reps: 15, each: "arm" },
+    "Face pull": { sets: 3, reps: 12, weight: 22.5 },
     "KB side bends": { sets: 3, seconds: 30, each: "side" },
     "Hollow hold": { sets: 3, seconds: 30 },
     "Single-arm plank": { sets: 3, seconds: 30 },

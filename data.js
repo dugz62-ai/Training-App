@@ -250,6 +250,21 @@ const dayB = [
     ],
   },
   {
+    name: "Strict pull-up",
+    dose: "4 × 6, bodyweight",
+    cues: [
+      "Dead hang at the bottom, arms straight, shoulders active",
+      "Pull until your chin is over the bar",
+      "Lower under control all the way back to the hang",
+      "No kipping, swinging, or kicking"
+    ],
+    mistake: "Cutting the hang short, or using a kip to get the chin over.",
+    knee: "Step up to the bar and step down. Don't jump on or off.",
+    links: [
+      { title: "How To Do A Proper Pull Up", site: "YouTube · Dan Jeong", href: yt("SNj2kLhMV70") }
+    ],
+  },
+  {
     name: "Seated dumbbell shoulder press",
     dose: "3 × 12 @ 12 kg",
     cues: [
@@ -309,6 +324,21 @@ const dayB = [
     knee: "Tuck a rolled towel between elbow and ribs to keep it in place.",
     links: [
       { title: "Cable Shoulder External Rotation", site: "YouTube · Physio Plus Fitness", href: yt("GxDF2AYsI1Q") }
+    ],
+  },
+  {
+    name: "Face pull",
+    dose: "3 × 12 @ 22.5 kg, 1–2s pause",
+    cues: [
+      "Rope at forehead height, pull it to your forehead or eyes",
+      "Elbows stay high, about shoulder level",
+      "Squeeze the shoulder blades and pause 1–2 seconds at the end",
+      "Pain-free range only on the right shoulder"
+    ],
+    mistake: "Pulling down to the chest, or rushing through without the pause.",
+    knee: "Soft knees, feet planted. No need to lean back hard.",
+    links: [
+      { title: "Stop Doing Face Pulls Like This!", site: "YouTube · Athlean-X", href: yt("eIq5CB9JfKE") }
     ],
   },
   {
