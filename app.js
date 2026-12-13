@@ -235,6 +235,9 @@ document.addEventListener('click', (e) => {
 // ---------- session screen ----------
 let cur = null; // { key, date, knee, notes, entries }
 let prefillMask = null; // which inputs on a fresh session are suggestions; never stored
+let setSnap = {}; // last committed hit / PB state per set, so a celebration fires once
+let liftPick = '';
+let liftFocus = -1;
 
 function blankSets(n) { const sets = []; for (let i = 0; i < n; i++) sets.push({ w: '', r: '' }); return sets; }
 
@@ -682,7 +685,8 @@ function applyVoice(box) {
   paintCard(card);
   saveDraft(cur.key, cur);
   box.hidden = true;
-  toast('Logged — check the sets');
+  const indexes = parsed.sets.map((_, i) => i).filter((i) => cur.entries[card.dataset.ex].sets[i]);
+  if (!celebrateIndexes(card.dataset.ex, indexes)) toast('Logged — check the sets');
 }
 function listenInto(box, button) {
   stopRec();
@@ -742,7 +746,9 @@ function exCard(ex, opts = {}) {
   const programmed = targetOf(ex);
   const tracked = trackable(programmed);
   const overall = tracked ? overallMark(e.sets, programmed) : null;
-  const badge = overall === 'beat' ? '<span class="badge beat">Above target</span>' : overall === 'hit' ? '<span class="badge hit">On target</span>' : '';
+  const badge = overall === 'beat' ? '<span class="badge target beat">Above target</span>' : overall === 'hit' ? '<span class="badge target hit">On target</span>' : '';
+  const pbStatus = entryPbStatus(ex.name);
+  const pbBadge = pbStatus === 'new' ? '<span class="badge pb">New PB!</span>' : pbStatus === 'pb' ? '<span class="badge pb">PB</span>' : '';
   let body = '';
   if (type === 'done') {
     body = `<label class="check"><input type="checkbox" data-done ${e.done ? 'checked' : ''}> Done</label>`;
@@ -769,7 +775,7 @@ function exCard(ex, opts = {}) {
   const mic = type === 'done' ? '' : `<button type="button" class="micbtn" data-mic aria-pressed="false" aria-label="Log ${esc(ex.name)} by voice">🎤</button>`;
   const links = ex.links.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">▶ ${esc(l.title)}<small>${esc(l.site)}</small></a>`).join('');
   return `<div class="card ex ${type === 'done' && e.done ? 'done' : ''}" data-ex="${esc(ex.name)}">
-    <div class="exhead"><div><h3>${esc(ex.name)}${badge}</h3><div class="dose">${esc(ex.dose)}</div>
+    <div class="exhead"><div><h3>${esc(ex.name)}${badge}${pbBadge}</h3><div class="dose">${esc(ex.dose)}</div>
       <div class="targetline">${esc(targetLabel(ex))}</div>
       ${lastTxt ? `<div class="last">Last time: ${esc(lastTxt)} <span class="muted">(${esc(last.date)})</span></div>` : (type !== 'done' && !opts.noLast ? '<div class="last">Last time: –</div>' : '')}</div>
       <div class="exbtns">${mic}<button type="button" class="howbtn" data-how aria-expanded="false">How to ▾</button></div></div>
@@ -814,6 +820,7 @@ function renderSession(key) {
     <button class="btn primary" id="save">Save session</button>
     <button class="btn ghost" id="send">Send to coach</button>
     <p class="muted small" style="text-align:center">Inputs auto-save as a draft on this phone until you press Save.</p>`;
+  snapshotSets();
   function hasAnyWarmup() { return sessionWarmup(def).some((ex) => cur.entries[ex.name]?.done); }
 }
 
@@ -834,6 +841,7 @@ function onSessionInput(e) {
       const row = cur._prefill && cur._prefill[card.dataset.ex] && cur._prefill[card.dataset.ex][i];
       if (row) row[k] = false;
       paintCard(card);
+      if (e.type === 'change') celebrateIndexes(card.dataset.ex, [i]);
     }
   }
   saveDraft(cur.key, cur);
@@ -845,9 +853,10 @@ function exerciseOnCard(card) {
 }
 function paintCard(card) {
   const ex = exerciseOnCard(card);
-  const t = ex && targetOf(ex);
-  if (!trackable(t)) return;
+  if (!ex) return;
+  const t = targetOf(ex);
   const sets = (cur.entries[ex.name] && cur.entries[ex.name].sets) || [];
+  if (!trackable(t)) { paintPbBadge(card, ex); return; }
   card.querySelectorAll('[data-setrow]').forEach((row) => {
     const kind = judgeSet(sets[+row.dataset.setrow], t);
     const m = row.querySelector('.mark');
@@ -857,15 +866,20 @@ function paintCard(card) {
     if (kind) m.setAttribute('aria-label', MARK_LABEL[kind]); else m.removeAttribute('aria-label');
   });
   const overall = overallMark(sets, t);
-  let badge = card.querySelector('.badge');
+  const h3 = card.querySelector('h3');
+  let badge = h3.querySelector('.badge.target');
   if (!badge && overall) {
     badge = document.createElement('span');
-    card.querySelector('h3').appendChild(badge);
+    badge.className = 'badge target';
+    const pb = h3.querySelector('.badge.pb');
+    if (pb) h3.insertBefore(badge, pb); else h3.appendChild(badge);
   }
-  if (!badge) return;
-  badge.className = 'badge' + (overall ? ' ' + overall : '');
-  badge.textContent = overall === 'beat' ? 'Above target' : overall === 'hit' ? 'On target' : '';
-  badge.hidden = !overall;
+  if (badge) {
+    badge.className = 'badge target' + (overall ? ' ' + overall : '');
+    badge.textContent = overall === 'beat' ? 'Above target' : overall === 'hit' ? 'On target' : '';
+    badge.hidden = !overall;
+  }
+  paintPbBadge(card, ex);
 }
 
 function saveSession() {
@@ -882,6 +896,466 @@ function saveSession() {
   store(all); clearDraft(s.key);
   toast(i >= 0 ? 'Session updated ✓' : 'Session saved ✓');
   return s;
+}
+
+// ---------- personal bests ----------
+// A set is a PB when it is heavier than anything logged before for that exercise,
+// or more reps (or seconds) at the same weight. Bodyweight work, including strict
+// pull-ups, is a PB when the reps go up. Doubled totals on single-arm and
+// alternating moves are halved before the comparison, same rule as the hit markers.
+const FEATURED_LIFTS = [
+  'Flat barbell bench press',
+  'Single-arm incline dumbbell press',
+  'Chest-supported row',
+  'Lat pulldown or assisted pull-up',
+  'Single-arm kettlebell row',
+  'Paused flat dumbbell press',
+  'Seated cable row',
+  'Strict pull-up',
+];
+function canonicalExName(name) {
+  for (const [neu, alts] of Object.entries(ALIAS)) if (alts.includes(name)) return neu;
+  return name;
+}
+function metricOf(name) {
+  if (name === 'Strict pull-up') return 'work'; // bodyweight: chart and compare reps
+  const [type] = specOf({ name });
+  if (type === 'wr' || type === 'ws') return 'weight';
+  if (type === 'r' || type === 's' || type === 'min' || type === 'int') return 'work';
+  return null;
+}
+function targetForLogged(exName, sessionKey) {
+  const all = window.TARGETS || {};
+  const map = { A: ['dayA'], B: ['dayB'], C: ['dayC'], T: ['travelKB'], P: ['intervals', 'mobility'], M: ['mobility'] };
+  const groups = map[sessionKey] || Object.keys(all);
+  for (const g of groups) if (all[g] && all[g][exName]) return all[g][exName];
+  for (const g of Object.keys(all)) if (all[g] && all[g][exName]) return all[g][exName];
+  return null;
+}
+function normalizeWork(exName, sessionKey, raw) {
+  const n = num(raw);
+  if (n == null) return null;
+  const t = targetForLogged(exName, sessionKey);
+  const goal = t && (t.reps ?? t.seconds ?? t.rounds ?? t.minutes);
+  if (t && t.each && goal > 0) return comparableWork(n, goal, t.each);
+  return n;
+}
+function beatsRecord(candidate, record, metric) {
+  if (!candidate) return false;
+  if (!record) return true;
+  if (metric === 'weight') {
+    const cw = candidate.weight || 0, rw = record.weight || 0;
+    if (cw > rw + 1e-6) return true;
+    if (Math.abs(cw - rw) <= 1e-6 && candidate.work > record.work + 1e-6) return true;
+    return false;
+  }
+  return candidate.work > record.work + 1e-6;
+}
+function tiesRecord(candidate, record, metric) {
+  if (!candidate || !record) return false;
+  if (metric === 'weight') {
+    return Math.abs((candidate.weight || 0) - (record.weight || 0)) <= 1e-6 && Math.abs(candidate.work - record.work) <= 1e-6;
+  }
+  return Math.abs(candidate.work - record.work) <= 1e-6;
+}
+function setAsTop(exName, sessionKey, set, metric) {
+  if (!set || !filled(set.r)) return null;
+  const work = normalizeWork(exName, sessionKey, set.r);
+  if (work == null) return null;
+  const w = filled(set.w) ? num(set.w) : null;
+  if (metric === 'weight' && !(w > 0)) return null;
+  return { weight: w, work, rawW: set.w, rawR: set.r };
+}
+function topSet(exName, sessionKey, entry, metric) {
+  let best = null;
+  for (const set of (entry && entry.sets) || []) {
+    const top = setAsTop(exName, sessionKey, set, metric);
+    if (top && beatsRecord(top, best, metric)) best = top;
+  }
+  return best;
+}
+function sessionRows(sessions) {
+  const rows = (sessions || load()).slice();
+  rows.sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.savedAt || '').localeCompare(String(b.savedAt || '')));
+  return rows;
+}
+function historyBest(exName, exclude, metric, sessions) {
+  let best = null;
+  for (const s of sessionRows(sessions)) {
+    if (!s || !s.entries) continue;
+    if (exclude && s.key === exclude.key && s.date === exclude.date) continue;
+    const e = loggedEntry(s.entries, exName);
+    if (!e) continue;
+    const top = topSet(exName, s.key, e, metric);
+    if (top && beatsRecord(top, best, metric)) best = top;
+  }
+  return best;
+}
+function liftSeries(exName, metric, sessions) {
+  const points = [];
+  let record = null;
+  for (const s of sessionRows(sessions)) {
+    if (!s || !s.entries || !metric) continue;
+    const e = loggedEntry(s.entries, exName);
+    if (!e) continue;
+    const top = topSet(exName, s.key, e, metric);
+    if (!top) continue;
+    const y = metric === 'weight' ? top.weight : top.work;
+    if (y == null || !isFinite(y)) continue;
+    const opening = !record;
+    const pb = beatsRecord(top, record, metric);
+    if (pb) record = top;
+    points.push({ date: s.date, y, top, pb, opening, id: s.id, key: s.key });
+  }
+  return points;
+}
+function setCommitted(exName, set, i) {
+  if (!set || !filled(set.r)) return false;
+  const row = prefillMask && prefillMask[exName] && prefillMask[exName][i];
+  if (!row) return true;
+  const weightSuggested = filled(set.w) && !!row.w;
+  if (row.r && (!filled(set.w) || weightSuggested)) return false;
+  return true;
+}
+function entryPbStatus(exName) {
+  if (!cur || !cur.entries || !cur.entries[exName]) return null;
+  const metric = metricOf(exName);
+  if (!metric) return null;
+  const hist = historyBest(exName, { key: cur.key, date: cur.date }, metric);
+  let status = null;
+  (cur.entries[exName].sets || []).forEach((set, i) => {
+    if (!setCommitted(exName, set, i)) return;
+    const top = setAsTop(exName, cur.key, set, metric);
+    if (!top) return;
+    if (beatsRecord(top, hist, metric)) status = 'new';
+    else if (status !== 'new' && tiesRecord(top, hist, metric)) status = 'pb';
+  });
+  return status;
+}
+function paintPbBadge(card, ex) {
+  const h3 = card.querySelector('h3');
+  if (!h3) return;
+  const status = entryPbStatus(ex.name);
+  const text = status === 'new' ? 'New PB!' : status === 'pb' ? 'PB' : '';
+  let badge = h3.querySelector('.badge.pb');
+  if (!text) { if (badge) badge.remove(); return; }
+  if (!badge) {
+    badge = document.createElement('span');
+    badge.className = 'badge pb';
+    h3.appendChild(badge);
+  }
+  if (badge.textContent !== text) badge.textContent = text;
+}
+function setStatus(exName, set, i) {
+  const committed = setCommitted(exName, set, i);
+  if (!committed || !cur) return { kind: null, pb: false, committed: false };
+  const ex = exerciseByName(exName);
+  const t = ex && targetOf(ex);
+  const kind = t ? judgeSet(set, t) : null;
+  const metric = metricOf(exName);
+  const top = metric ? setAsTop(exName, cur.key, set, metric) : null;
+  const hist = metric ? historyBest(exName, { key: cur.key, date: cur.date }, metric) : null;
+  return { kind, pb: !!(top && beatsRecord(top, hist, metric)), committed: true };
+}
+function exerciseByName(name) {
+  if (!cur) return null;
+  const def = SESSIONS[cur.key];
+  return sessionWarmup(def).concat(def.items).find((ex) => ex.name === name) || null;
+}
+function snapshotSets() {
+  setSnap = {};
+  if (!cur) return;
+  for (const [name, en] of Object.entries(cur.entries || {})) {
+    (en.sets || []).forEach((set, i) => { setSnap[name + '\n' + i] = setStatus(name, set, i); });
+  }
+}
+function formatWork(exName, sessionKey, raw, type) {
+  const n = num(raw);
+  const norm = normalizeWork(exName, sessionKey, raw);
+  const halved = n != null && norm != null && n - norm > 1e-6;
+  const base = n == null ? String(raw ?? '') : fmtNum(n);
+  if (type === 'min') return base + ' min';
+  if (type === 's' || type === 'ws') return halved ? base + ' (' + fmtNum(norm) + 's each)' : base + 's';
+  if (type === 'int') return base + ' rounds';
+  return halved ? base + ' (' + fmtNum(norm) + ' each)' : base;
+}
+function formatTop(exName, sessionKey, top, metric) {
+  if (!top) return '';
+  const [type] = specOf({ name: exName });
+  const work = formatWork(exName, sessionKey, top.rawR, type);
+  if (metric === 'weight') return fmtNum(top.weight) + ' kg × ' + work;
+  if (type === 's' || type === 'ws' || type === 'min' || type === 'int') return work;
+  return work + ' reps';
+}
+function celebrateIndexes(exName, indexes) {
+  if (!cur || !cur.entries[exName]) return false;
+  let best = null, pbText = '';
+  indexes.forEach((i) => {
+    const set = cur.entries[exName].sets[i];
+    if (!set) return;
+    const key = exName + '\n' + i;
+    const prev = setSnap[key] || { kind: null, pb: false };
+    const next = setStatus(exName, set, i);
+    setSnap[key] = next;
+    if (!next.committed) return;
+    if (next.pb && !prev.pb) { best = 'pb'; pbText = formatTop(exName, cur.key, setAsTop(exName, cur.key, set, metricOf(exName)), metricOf(exName)); }
+    else if (best !== 'pb' && next.kind === 'beat' && prev.kind !== 'beat') best = 'beat';
+    else if (!best && next.kind === 'hit' && prev.kind !== 'hit' && prev.kind !== 'beat') best = 'hit';
+  });
+  if (best === 'pb') { confetti(); toast('New PB! ' + (specOf({ name: exName })[2]) + ' ' + pbText); return true; }
+  if (best === 'beat') { confetti(); toast('Above target'); return true; }
+  if (best === 'hit') { toast('On target'); return true; }
+  return false;
+}
+function confetti() {
+  const root = $('#confetti');
+  if (!root) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.replaceChildren();
+  const colors = ['#2dd4bf', '#34d399', '#f59e0b', '#fbbf24', '#f87171', '#e8eef4'];
+  for (let i = 0; i < 42; i++) {
+    const el = document.createElement('i');
+    el.style.left = (4 + Math.random() * 92) + 'vw';
+    el.style.top = (2 + Math.random() * 32) + 'vh';
+    el.style.background = colors[i % colors.length];
+    el.style.animationDelay = (Math.random() * 0.08) + 's';
+    el.style.setProperty('--dx', ((Math.random() - 0.5) * 90) + 'px');
+    el.style.width = (7 + Math.random() * 7) + 'px';
+    el.style.height = (9 + Math.random() * 8) + 'px';
+    el.style.borderRadius = Math.random() > 0.5 ? '2px' : '50%';
+    root.appendChild(el);
+  }
+  clearTimeout(confetti.h);
+  confetti.h = setTimeout(() => { root.replaceChildren(); }, 2200);
+}
+
+// ---------- progress ----------
+// Rule streak: calendar days since the last time two days in a row had no session.
+// A single miss does not reset it. Today with nothing saved is not a miss yet.
+const WEEK_PLAN = [
+  { dow: 'Mon', key: 'A', label: 'Day A' },
+  { dow: 'Tue', key: 'P', label: 'Paddle' },
+  { dow: 'Wed', key: 'B', label: 'Day B' },
+  { dow: 'Thu', key: 'P', label: 'Paddle' },
+  { dow: 'Fri', key: 'C', label: 'Day C' },
+  { dow: 'Sat', key: null, label: 'Rest' },
+  { dow: 'Sun', key: 'M', label: 'Mob' },
+];
+function addDaysISO(iso, n) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0') + '-' + String(dt.getUTCDate()).padStart(2, '0');
+}
+function diffDays(a, b) {
+  const pa = String(a).split('-').map(Number), pb = String(b).split('-').map(Number);
+  return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 86400000);
+}
+function dowMonIndex(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+}
+function shortDate(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-ZA', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+}
+function trainedDates(sessions, today) {
+  const set = new Set();
+  for (const s of sessions || []) if (s && s.date && (!today || s.date <= today)) set.add(s.date);
+  return set;
+}
+function longestRun(trained, today) {
+  const dates = [...trained].filter((d) => d <= today).sort();
+  if (!dates.length) return 0;
+  let best = 0, run = 0, guard = 0;
+  for (let d = dates[0]; d <= today && guard < 8000; d = addDaysISO(d, 1), guard++) {
+    if (trained.has(d)) { run += 1; if (run > best) best = run; }
+    else run = 0;
+  }
+  return best;
+}
+function ruleStreak(sessions, today) {
+  const trained = trainedDates(sessions, today);
+  const dates = [...trained].sort();
+  const bestRun = longestRun(trained, today);
+  if (!dates.length) return { days: 0, bestRun: 0, atRisk: false, broken: false, empty: true };
+  const first = dates[0];
+  const yesterday = addDaysISO(today, -1);
+  let lastBreakEnd = null, prevMiss = false, guard = 0;
+  for (let d = first; d <= yesterday && guard < 8000; d = addDaysISO(d, 1), guard++) {
+    const miss = !trained.has(d);
+    if (miss && prevMiss) lastBreakEnd = d;
+    prevMiss = miss;
+  }
+  const loggedToday = trained.has(today);
+  let days = diffDays(first, today) + 1;
+  let broken = false;
+  if (lastBreakEnd) {
+    const start = addDaysISO(lastBreakEnd, 1);
+    if (start > today || (start === today && !loggedToday)) { days = 0; broken = true; }
+    else days = diffDays(start, today) + 1;
+  }
+  const yesterdayMiss = yesterday >= first && !trained.has(yesterday);
+  const atRisk = !loggedToday && yesterdayMiss && !broken && days > 0;
+  return { days, bestRun, atRisk, broken, empty: false };
+}
+function weekTracker(sessions, today) {
+  const mon = addDaysISO(today, -dowMonIndex(today));
+  const byDate = new Map();
+  for (const s of sessions || []) {
+    if (!s || !s.date) continue;
+    if (!byDate.has(s.date)) byDate.set(s.date, []);
+    byDate.get(s.date).push(s);
+  }
+  let done = 0;
+  const planned = WEEK_PLAN.filter((p) => p.key).length;
+  const days = WEEK_PLAN.map((p, i) => {
+    const date = addDaysISO(mon, i);
+    const list = byDate.get(date) || [];
+    const trained = list.length > 0;
+    const plannedDone = !!(p.key && list.some((s) => s.key === p.key));
+    if (plannedDone) done += 1;
+    return { ...p, date, trained, plannedDone, future: date > today, isToday: date === today };
+  });
+  return { days, done, planned };
+}
+function chartLifts(sessions) {
+  const found = new Set(FEATURED_LIFTS);
+  for (const s of sessions || load()) {
+    for (const name of Object.keys((s && s.entries) || {})) {
+      const canon = canonicalExName(name);
+      if (metricOf(canon) !== 'weight') continue;
+      const entry = s.entries[name];
+      if ((entry.sets || []).some((st) => filled(st.r) && filled(st.w) && num(st.w) > 0)) found.add(canon);
+    }
+  }
+  const extras = [...found].filter((n) => !FEATURED_LIFTS.includes(n));
+  extras.sort((a, b) => specOf({ name: a })[2].localeCompare(specOf({ name: b })[2]));
+  return FEATURED_LIFTS.concat(extras);
+}
+function trackedNames(sessions) {
+  const names = new Set(FEATURED_LIFTS);
+  for (const s of sessions || load()) {
+    for (const name of Object.keys((s && s.entries) || {})) {
+      const canon = canonicalExName(name);
+      if (metricOf(canon)) names.add(canon);
+    }
+  }
+  return [...names];
+}
+function recentPbs(sessions, limit) {
+  const events = [];
+  let ord = 0;
+  for (const name of trackedNames(sessions)) {
+    const metric = metricOf(name);
+    for (const p of liftSeries(name, metric, sessions)) {
+      if (!p.pb) continue;
+      events.push({ name, date: p.date, top: p.top, metric, key: p.key, opening: p.opening, ord: ord++ });
+    }
+  }
+  events.sort((a, b) => b.date.localeCompare(a.date) || b.ord - a.ord);
+  return events.slice(0, limit || 8);
+}
+function chartSvg(points, focus, unit) {
+  const W = 360, H = 208, L = 48, R = 14, T = 16, B = 28;
+  const iw = W - L - R, ih = H - T - B;
+  const ys = points.map((p) => p.y);
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+  else { const pad = (hi - lo) * 0.22; lo -= pad; hi += pad; }
+  const xOf = (i) => points.length === 1 ? L + iw / 2 : L + (iw * i) / (points.length - 1);
+  const yOf = (v) => T + ih * (1 - (v - lo) / (hi - lo));
+  const xy = points.map((p, i) => [xOf(i), yOf(p.y)]);
+  const line = points.length > 1 ? `<path d="${xy.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : '';
+  const dataLo = Math.min(...ys), dataHi = Math.max(...ys);
+  const ticks = dataHi - dataLo > 1e-6 ? [dataLo, dataHi] : [dataLo];
+  const grid = ticks.map((v) => {
+    const y = yOf(v);
+    return `<line x1="${L}" y1="${y.toFixed(1)}" x2="${W - R}" y2="${y.toFixed(1)}" stroke="var(--line)" stroke-width="1"/>`
+      + `<text x="${L - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${esc(fmtNum(Math.round(v * 100) / 100))}</text>`;
+  }).join('');
+  const marks = points.length === 1 ? [0] : [0, points.length - 1];
+  if (points.length >= 5) marks.splice(1, 0, Math.floor((points.length - 1) / 2));
+  const xlab = marks.map((i) => {
+    const anchor = points.length === 1 ? 'middle' : i === 0 ? 'start' : i === points.length - 1 ? 'end' : 'middle';
+    return `<text x="${xy[i][0].toFixed(1)}" y="${H - 6}" text-anchor="${anchor}">${esc(shortDate(points[i].date))}</text>`;
+  }).join('');
+  const dots = points.map((p, i) => {
+    const [x, y] = xy[i];
+    const label = shortDate(p.date) + ', ' + fmtNum(p.y) + ' ' + unit + (p.pb ? ', personal best' : '');
+    return `<g data-pt="${i}" class="${p.pb ? 'pb' : ''} ${i === focus ? 'sel' : ''}" tabindex="0" role="button" aria-label="${esc(label)}">
+      <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="16" fill="transparent"/>
+      <circle class="dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i === focus ? 6 : 4.5}" fill="${p.pb ? 'var(--warn)' : 'var(--accent)'}" ${i === focus ? 'stroke="var(--text)" stroke-width="2"' : ''}/>
+      ${p.pb ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10" fill="none" stroke="var(--warn)" stroke-width="2"/>` : ''}
+    </g>`;
+  }).join('');
+  return `<svg class="lift-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Top set over time, ${esc(unit)}. Personal bests are ringed.">${grid}${line}${dots}${xlab}</svg>`;
+}
+function chosenLift(lifts, sessions) {
+  if (!liftPick) { try { liftPick = localStorage.getItem('dt.lift') || ''; } catch {} }
+  if (!lifts.includes(liftPick)) liftPick = lifts.find((n) => liftSeries(n, metricOf(n), sessions).length) || lifts[0] || '';
+  return liftPick;
+}
+function renderProgress() {
+  $('#title').textContent = 'Progress';
+  $('#subtitle').textContent = prettyDate(todayISO());
+  const today = todayISO();
+  const sessions = load();
+  const streak = ruleStreak(sessions, today);
+  const week = weekTracker(sessions, today);
+  const lifts = chartLifts(sessions);
+  const pick = chosenLift(lifts, sessions);
+  const metric = pick ? metricOf(pick) : null;
+  const series = pick ? liftSeries(pick, metric, sessions) : [];
+  if (liftFocus < 0 || liftFocus >= series.length) liftFocus = series.length - 1;
+  const focus = series[liftFocus] || null;
+  const bestPoint = series.reduce((b, p) => (p.pb ? p : b), null);
+  const unit = metric === 'weight' ? 'kg' : 'reps';
+  const options = lifts.map((n) => {
+    const label = specOf({ name: n })[2] + (n === 'Strict pull-up' ? ' · reps' : '');
+    return `<option value="${esc(n)}"${n === pick ? ' selected' : ''}>${esc(label)}</option>`;
+  }).join('');
+  const days = week.days.map((d) => {
+    let mark = 'later', glyph = '';
+    if (d.trained) { mark = 'on'; glyph = '✓'; }
+    else if (d.isToday) mark = 'due';
+    else if (!d.key) mark = 'rest';
+    else if (!d.future) { mark = 'miss'; glyph = '–'; }
+    const al = d.dow + (d.trained ? ', trained' : d.isToday ? ', not logged yet' : d.key && !d.future ? ', not trained' : '');
+    return `<div class="wday${d.isToday ? ' today' : ''}"><span class="wdow">${d.dow}</span><span class="wmark ${mark}" role="img" aria-label="${esc(al)}">${glyph}</span><span class="wlab">${esc(d.label)}</span></div>`;
+  }).join('');
+  let sub = 'Log a session and the streak starts.';
+  if (!streak.empty && streak.broken) sub = 'Missed two days in a row. Log a session today to start again.';
+  else if (!streak.empty) sub = 'Since the last two missed days in a row.';
+  const risk = streak.atRisk ? '<span class="pill risk">At risk</span>' : '';
+  const riskNote = streak.atRisk ? '<div class="banner">At risk. Yesterday was a miss and nothing is logged today.</div>' : '';
+  const focusVal = focus ? (metric === 'weight' ? fmtNum(focus.y) + ' kg' : fmtNum(focus.y) + ' reps') : '';
+  const focusMeta = focus ? `${esc(prettyDate(focus.date))} · ${esc(formatTop(pick, focus.key, focus.top, metric))}${focus.pb ? ' · PB' : ''}` : '';
+  const bestMeta = bestPoint ? `Best ${esc(formatTop(pick, bestPoint.key, bestPoint.top, metric))} · ${esc(shortDate(bestPoint.date))}` : '';
+  const chart = series.length ? `${chartSvg(series, liftFocus, unit)}
+      <div class="legend small muted"><span><i class="swatch"></i>Top set</span><span><i class="swatch pb"></i>Personal best</span></div>` : '<p class="muted">No sets logged for this lift yet.</p>';
+  const pbs = recentPbs(sessions, 8);
+  const pbList = pbs.length ? `<ul class="pblist" id="pb-list">${pbs.map((e) => `<li><div><b>${esc(specOf({ name: e.name })[2])}</b><div class="muted small">${esc(prettyDate(e.date))}</div></div><div class="pbval">${esc(formatTop(e.name, e.key, e.top, e.metric))}</div></li>`).join('')}</ul>` : '<p class="muted">When a set beats a previous best, it shows up here.</p>';
+  $('#app').innerHTML = `
+    <section class="card streak${streak.atRisk ? ' atrisk' : ''}">
+      <h2>Rule streak ${risk}</h2>
+      <p class="streak-num" id="streak-days">${streak.days}<span>${streak.days === 1 ? 'day' : 'days'}</span></p>
+      <p class="streak-sub">${esc(sub)}</p>
+      <p class="best-run" id="best-run">Best run <b>${streak.bestRun}</b> ${streak.bestRun === 1 ? 'day' : 'days'} trained in a row</p>
+      ${riskNote}
+    </section>
+    <div class="sectionhead"><h2>This week</h2></div>
+    <div class="wtrack" id="week-track">${days}</div>
+    <p class="sesscount" id="week-count"><b>${week.done} of ${week.planned}</b> sessions</p>
+    <p class="muted small weeknote">Mon Day A, Tue paddle, Wed Day B, Thu paddle, Fri Day C, Sun mobility. A tick is any session logged that day. Saturday is rest.</p>
+    <h2>Lifts</h2>
+    <label class="liftlabel" for="lift">Top set over time</label>
+    <select class="liftpick" id="lift">${options}</select>
+    <div class="card liftcard">
+      ${focus ? `<div class="lift-val" id="lift-val">${esc(focusVal)}</div><div class="small muted" id="lift-meta">${focusMeta}</div><div class="small muted">${bestMeta}</div>` : ''}
+      ${chart}
+    </div>
+    <h2>Recent PBs</h2>
+    <div class="card">${pbList}</div>`;
 }
 
 // ---------- history ----------
@@ -934,7 +1408,7 @@ function renderHistory() {
     const label = (specOf(ex)[0] === 'wr' || specOf(ex)[0] === 'ws') && lastP.u === 'kg' ? 'Top weight' : 'Best set';
     return `<div class="card chart"><div><h3>${esc(specOf(ex)[2])}</h3><div class="small muted">${label}: <span class="val">${fmtNum(lastP.v)} ${lastP.u}</span> · best ${fmtNum(best)} ${lastP.u}<br>${pts.length} session${pts.length > 1 ? 's' : ''} · since ${esc(pts[0].d)}</div></div>${spark(pts)}</div>`;
   }).join('');
-  $('#app').innerHTML = `<h2>Progress</h2>${charts || '<div class="card muted">Charts appear once you log sets.</div>'}<h2>Sessions</h2>${list}`;
+  $('#app').innerHTML = `<h2>Trends</h2>${charts || '<div class="card muted">Charts appear once you log sets.</div>'}<h2>Sessions</h2>${list}`;
 }
 
 // ---------- backup ----------
@@ -979,8 +1453,26 @@ function importData(file) {
 
 // ---------- events ----------
 document.addEventListener('input', onSessionInput);
-document.addEventListener('change', (e) => { if (e.target.id === 'import' && e.target.files[0]) importData(e.target.files[0]); else onSessionInput(e); });
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'import' && e.target.files[0]) { importData(e.target.files[0]); return; }
+  if (e.target.id === 'lift') {
+    liftPick = e.target.value;
+    liftFocus = -1;
+    try { localStorage.setItem('dt.lift', liftPick); } catch {}
+    renderProgress();
+    return;
+  }
+  onSessionInput(e);
+});
 document.addEventListener('click', (e) => {
+  const pt = e.target.closest && e.target.closest('[data-pt]');
+  if (pt) {
+    liftFocus = +pt.dataset.pt;
+    const y = window.scrollY;
+    renderProgress();
+    window.scrollTo(0, y);
+    return;
+  }
   const mic = e.target.closest('[data-mic]');
   if (mic && cur) { const box = mic.closest('[data-ex]') && mic.closest('[data-ex]').querySelector('.voicebox'); if (box) listenInto(box, mic); return; }
   const micN = e.target.closest('[data-mic-notes]');
@@ -1008,6 +1500,7 @@ function route() {
   let nav = 'today';
   window.scrollTo(0, 0);
   if (h.startsWith('#/s/') && SESSIONS[h.slice(4)]) renderSession(h.slice(4));
+  else if (h === '#/progress') { cur = null; nav = 'progress'; renderProgress(); }
   else if (h === '#/history') { cur = null; nav = 'history'; renderHistory(); }
   else if (h === '#/data') { cur = null; nav = 'data'; renderData(); }
   else renderSession(todayKey());
@@ -1018,5 +1511,5 @@ window.addEventListener('hashchange', route);
 route();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__dt = { sessionText, load, parseVoice, parseWork, suggestionFor, logCount, kgInDose, formatTarget, judgeSet, overallMark, targetOf, comparableWork }; // for testing
+window.__dt = { sessionText, load, store, parseVoice, parseWork, suggestionFor, logCount, kgInDose, formatTarget, judgeSet, overallMark, targetOf, comparableWork, ruleStreak, weekTracker, liftSeries, beatsRecord, normalizeWork, topSet, metricOf, recentPbs, addDaysISO, chartLifts }; // for testing
 })();
