@@ -1,5 +1,12 @@
 // Weekly targets. Edit this file after a review; it is the only place hit-markers read.
 //
+// TARGET_META is what the phone shows, so a stale file is obvious.
+// weekOf is the Monday those numbers are for (YYYY-MM-DD). updated is the day
+// you edited the file. Change updated on every edit, including a second edit
+// the same day (2026-12-21b), or an open draft will keep the previous suggestions.
+// Also update any dose line in data.js that still quotes the old weight or reps,
+// and bump the CACHE name in sw.js in the same change.
+//
 // One group per session. The key inside the group is the exercise name.
 // Leave an exercise out and the card just shows its dose, with no hit marker.
 // The same name can differ by session (Day A dead bug is not the travel dead bug).
@@ -20,6 +27,12 @@
 // Beating means more weight than the target (or the top of the range), or more
 // reps/time than the target (or the top of the range), while the other side
 // still meets it.
+// These numbers were last edited on 10 Dec 2026 (week of 7 Dec). The 13 Dec and
+// 20 Dec reviews were not written into this file.
+window.TARGET_META = {
+  weekOf: '2026-12-07',
+  updated: '2026-12-10',
+};
 window.TARGETS = {
   dayA: {
     "Single-arm incline dumbbell press": { sets: 4, reps: 10, weight: 17.5, each: "arm" },

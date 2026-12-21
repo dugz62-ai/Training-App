@@ -111,6 +111,40 @@ const todayISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'n
 const todayDow = () => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(new Date());
 const prettyDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-ZA', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); };
 const todayKey = () => (WEEK.find((w) => w[0] === todayDow()) || WEEK[0])[1];
+function mondayISO(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12));
+  const dow = dt.getUTCDay();
+  dt.setUTCDate(dt.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return dt.getUTCFullYear() + '-' + mm + '-' + dd;
+}
+function shortDay(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const month = new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-ZA', { timeZone: 'UTC', month: 'short' });
+  return d + ' ' + month.replace('.', '') + ' ' + y;
+}
+function targetRev() {
+  const meta = window.TARGET_META || {};
+  return (meta.weekOf || '') + '|' + (meta.updated || '');
+}
+function targetWeekState() {
+  const meta = window.TARGET_META || {};
+  if (!meta.weekOf) return null;
+  const stale = meta.weekOf < mondayISO(todayISO());
+  const week = shortDay(meta.weekOf);
+  const written = meta.updated ? shortDay(meta.updated) : '';
+  const text = stale
+    ? 'Targets still show the week of ' + week + (written ? ', last written ' + written : '') + '.'
+    : 'Targets for the week of ' + week + '.';
+  return { stale, text };
+}
+function targetWeekBanner() {
+  const state = targetWeekState();
+  if (!state) return '';
+  return `<div class="targetweek${state.stale ? ' stale' : ''}" id="target-week">${esc(state.text)}</div>`;
+}
 
 // ---------- storage ----------
 const K_SESS = 'dt.sessions.v1';
@@ -428,17 +462,54 @@ function ensureEntries(draft, key) {
   }
   return draft;
 }
+// A same-day draft keeps its suggested boxes. When targets.js changes, refill
+// only the boxes still marked as suggestions. Typed numbers stay.
+function refreshSuggested(draft, date) {
+  if (!draft._prefill) { draft._targetRev = targetRev(); return; }
+  const def = SESSIONS[draft.key];
+  const all = sessionWarmup(def).concat(def.items);
+  for (const ex of all) {
+    const [type] = specOf(ex);
+    if (type === 'done') continue;
+    const entry = draft.entries[ex.name];
+    if (!entry || !Array.isArray(entry.sets)) continue;
+    const oldMask = draft._prefill[ex.name] || [];
+    const sug = suggestionFor(ex, date);
+    if (!sug.sets) continue;
+    while (entry.sets.length < sug.sets.length) entry.sets.push({ w: '', r: '' });
+    sug.sets.forEach((next, i) => {
+      const row = entry.sets[i];
+      const old = oldMask[i];
+      const sm = (sug.mask && sug.mask[i]) || { w: false, r: false };
+      const suggestW = old ? !!old.w : !filled(row.w);
+      const suggestR = old ? !!old.r : !filled(row.r);
+      if (suggestW) row.w = sm.w ? next.w : '';
+      if (suggestR) row.r = sm.r ? next.r : '';
+    });
+    draft._prefill[ex.name] = entry.sets.map((_, i) => {
+      const old = oldMask[i];
+      const sm = (sug.mask && sug.mask[i]) || { w: false, r: false };
+      if (!old) return { w: !!sm.w, r: !!sm.r };
+      return { w: old.w ? !!sm.w : false, r: old.r ? !!sm.r : false };
+    });
+  }
+  draft._targetRev = targetRev();
+}
 function newDraft(key) {
   prefillMask = null;
   const date = todayISO();
   const d = loadDraft(key);
   if (d && d._day === date) {
     const draft = ensureEntries(d, key);
+    if (draft._targetRev !== targetRev()) {
+      refreshSuggested(draft, date);
+      saveDraft(key, draft);
+    }
     if (draft._prefill) prefillMask = draft._prefill;
     return draft;
   }
   const saved = load().find((x) => x.key === key && x.date === date);
-  if (saved) { const c = JSON.parse(JSON.stringify(saved)); c._day = date; delete c._prefill; return ensureEntries(c, key); } // re-open today's saved session for edits
+  if (saved) { const c = JSON.parse(JSON.stringify(saved)); c._day = date; delete c._prefill; delete c._targetRev; return ensureEntries(c, key); } // re-open today's saved session for edits
   const entries = {};
   const mask = {};
   const def = SESSIONS[key];
@@ -451,7 +522,7 @@ function newDraft(key) {
     mask[ex.name] = sug.mask;
   }
   prefillMask = mask;
-  return { key, date, _day: date, knee: '', notes: '', entries, _prefill: mask };
+  return { key, date, _day: date, knee: '', notes: '', entries, _prefill: mask, _targetRev: targetRev() };
 }
 
 // ---------- voice logging ----------
@@ -799,6 +870,7 @@ function renderSession(key) {
   $('#subtitle').textContent = prettyDate(todayISO());
   $('#app').innerHTML = `
     <div class="week">${week}</div>
+    ${targetWeekBanner()}
     <div class="pickers">${pick}</div>
     ${def.gym || def.kneeBanner ? `<div class="banner"><b>Knee:</b> physio review pending. Light, controlled squats and reverse lunges only. No swings, cleans, jumping, pivoting or heavy/deep leg work.</div>` : ''}
     ${prefillMask ? '<p class="prefill-note">Sets are prefilled from the programme target, or your last session. Edit any that differed — they are saved as shown. Dashed boxes are still suggestions.</p>' : ''}
@@ -886,6 +958,7 @@ function saveSession() {
   const s = JSON.parse(JSON.stringify(cur));
   delete s._day;
   delete s._prefill;
+  delete s._targetRev;
   const any = Object.values(s.entries).some(hasData);
   if (!any && !filled(s.notes)) { toast('Log at least one set first'); return null; }
   const all = load();
@@ -1336,6 +1409,7 @@ function renderProgress() {
   const pbs = recentPbs(sessions, 8);
   const pbList = pbs.length ? `<ul class="pblist" id="pb-list">${pbs.map((e) => `<li><div><b>${esc(specOf({ name: e.name })[2])}</b><div class="muted small">${esc(prettyDate(e.date))}</div></div><div class="pbval">${esc(formatTop(e.name, e.key, e.top, e.metric))}</div></li>`).join('')}</ul>` : '<p class="muted">When a set beats a previous best, it shows up here.</p>';
   $('#app').innerHTML = `
+    ${targetWeekBanner()}
     <section class="card streak${streak.atRisk ? ' atrisk' : ''}">
       <h2>Rule streak ${risk}</h2>
       <p class="streak-num" id="streak-days">${streak.days}<span>${streak.days === 1 ? 'day' : 'days'}</span></p>
@@ -1492,6 +1566,7 @@ document.addEventListener('click', (e) => {
   const del = e.target.closest('[data-del]');
   if (del && confirm('Delete this session?')) { store(load().filter((x) => x.id !== del.dataset.del)); renderHistory(); toast('Deleted'); return; }
   if (e.target.id === 'export') exportData();
+  if (e.target.id === 'updatenow') location.reload();
 });
 
 function route() {
@@ -1510,6 +1585,22 @@ function route() {
 window.addEventListener('hashchange', route);
 route();
 
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__dt = { sessionText, load, store, parseVoice, parseWork, suggestionFor, logCount, kgInDose, formatTarget, judgeSet, overallMark, targetOf, comparableWork, ruleStreak, weekTracker, liftSeries, beatsRecord, normalizeWork, topSet, metricOf, recentPbs, addDaysISO, chartLifts }; // for testing
+function watchUpdates() {
+  if (!('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) { hadController = true; return; }
+    const bar = $('#updatebar');
+    if (bar) bar.hidden = false;
+  });
+  const register = (opts) => navigator.serviceWorker.register('sw.js', opts);
+  register({ updateViaCache: 'none' }).catch(() => register()).then((reg) => {
+    if (!reg || !reg.update) return;
+    const poke = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poke(); });
+    poke();
+  }).catch(() => {});
+}
+watchUpdates();
+window.__dt = { sessionText, load, store, parseVoice, parseWork, suggestionFor, logCount, kgInDose, formatTarget, judgeSet, overallMark, targetOf, comparableWork, ruleStreak, weekTracker, liftSeries, beatsRecord, normalizeWork, topSet, metricOf, recentPbs, addDaysISO, chartLifts, targetWeekState, targetRev, mondayISO, refreshSuggested }; // for testing
 })();
