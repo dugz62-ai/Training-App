@@ -3,7 +3,7 @@
 // install and refresh both bypass the HTTP cache. A query string on targets.js
 // does not bust this cache (matches ignore the query). Bump CACHE on every
 // programme change so the phone installs a new cache instead of waiting a launch.
-const CACHE = 'training-v1.11';
+const CACHE = 'training-v1.12';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './data.js', './targets.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
