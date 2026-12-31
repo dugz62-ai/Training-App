@@ -79,7 +79,7 @@ const warmupA = [
 const dayA = [
   {
     name: "Single-arm incline dumbbell press",
-    dose: "4 × 10 each side @ 17.5 kg",
+    dose: "4 × 8–10 each side @ 20 kg",
     cues: [
       "Bench at 30–45°, free hand braced on the bench or hip",
       "Ribs down — don't let the torso twist toward the working side",
@@ -94,7 +94,7 @@ const dayA = [
   },
   {
     name: "Chest-supported row",
-    dose: "4 × 12 @ 22 kg",
+    dose: "4 × 10–12 @ 22 kg",
     cues: [
       "Chest stays glued to the pad",
       "Let the arms hang so the shoulder blades stretch forward",
@@ -109,9 +109,9 @@ const dayA = [
   },
   {
     name: "Flat barbell bench press",
-    dose: "3 × 8 @ 45 kg",
+    dose: "3 × 8 @ 47.5 kg",
     cues: [
-      "Open with a ramp set of 40 kg × 8, then the working sets at 45 kg",
+      "Open with a ramp set of 40 kg × 8, then the working sets at 47.5 kg",
       "Eyes under the bar, grip a bit wider than shoulders",
       "Shoulder blades squeezed back and down",
       "Lower to the lower chest with elbows at about 45°",
@@ -125,7 +125,7 @@ const dayA = [
   },
   {
     name: "Flat or high-to-low cable fly",
-    dose: "3 × 12 @ 7.5–10 kg, flat or high-to-low only",
+    dose: "3 × 12 @ 12.5 kg, flat or high-to-low only",
     cues: [
       "Flat, or high-to-low only. No low-to-high — it irritates the right shoulder",
       "Slight fixed elbow bend. Stop inside a pain-free range",
@@ -170,7 +170,7 @@ const dayA = [
   },
   {
     name: "KB single-arm floor press",
-    dose: "Finisher, 3 rounds: × 12 each arm @ 16 kg",
+    dose: "Finisher, 3 rounds: × 15 each arm @ 16 kg",
     cues: [
       "Lie on the floor, upper arm at about 45° from your body",
       "Wrist straight, bell sitting over the forearm",
@@ -235,7 +235,7 @@ const dayA = [
 const dayB = [
   {
     name: "Lat pulldown or assisted pull-up",
-    dose: "4 × 8–10 @ 45 kg",
+    dose: "4 × 8 @ 50 kg",
     cues: [
       "Grip a bit wider than shoulders, thighs under the pad",
       "Slight lean back, chest up",
@@ -266,7 +266,7 @@ const dayB = [
   },
   {
     name: "Seated dumbbell shoulder press",
-    dose: "3 × 12 @ 12 kg",
+    dose: "3 × 8–10 @ 14 kg",
     cues: [
       "Back supported, bench upright or slightly reclined",
       "Start with dumbbells at ear height, elbows slightly forward",
@@ -282,7 +282,7 @@ const dayB = [
   },
   {
     name: "Single-arm kettlebell row",
-    dose: "3 × 10 per arm @ 22 kg · alternate KB and DB week to week",
+    dose: "3 × 8–10 per arm @ 24 kg · alternate KB and DB week to week",
     cues: [
       "Hinge with a flat back, free hand on a bench",
       "Torso square to the floor",
@@ -298,7 +298,7 @@ const dayB = [
   },
   {
     name: "Straight-arm cable pulldown",
-    dose: "3 × 12 @ 17.5 kg",
+    dose: "3 × 15 @ 17.5 kg",
     cues: [
       "High pulley, bar or rope, step back",
       "Slight hip hinge, small fixed elbow bend",
@@ -328,7 +328,7 @@ const dayB = [
   },
   {
     name: "Face pull",
-    dose: "3 × 12 @ 22.5 kg, 1–2s pause",
+    dose: "3 × 15 @ 22.5 kg, 1–2s pause",
     cues: [
       "Rope at forehead height, pull it to your forehead or eyes",
       "Elbows stay high, about shoulder level",
@@ -390,7 +390,7 @@ const dayB = [
   },
   {
     name: "Inverted-row isometric holds",
-    dose: "Chest-height bar or rings, knees bent, feet flat: 3 × 10–15s hold, then 3 × 5 slow lowers",
+    dose: "Chest-height bar or rings, knees bent, feet flat: 3 × 25s hold, then 3 × 5 slow lowers",
     cues: [
       "Bar, rings or straps about chest height. Knees bent, feet flat on the floor",
       "Pull the chest to the bar, shoulder blades squeezed, and hold. Log that hold in seconds",
@@ -425,7 +425,7 @@ const dayB = [
 const dayC = [
   {
     name: "Paused flat dumbbell press",
-    dose: "4 × 8 @ 22 kg, 1s pause · build to 4 × 10",
+    dose: "4 × 8 @ 24 kg, 1s pause",
     cues: [
       "Shoulder blades pinned into the bench",
       "Lower to the sides of the chest, elbows at about 45°",
@@ -441,7 +441,7 @@ const dayC = [
   },
   {
     name: "Archer push-ups",
-    dose: "3 × 6 per side, hands on a bench",
+    dose: "3 × 7 per side, hands on a bench",
     cues: [
       "Hands on a bench, much wider than shoulders, body straight",
       "Shift over one hand and bend that arm",
@@ -471,12 +471,12 @@ const dayC = [
   },
   {
     name: "Light chest-supported dumbbell row",
-    dose: "3 × 20 @ 10–12 kg",
+    dose: "3 × 15 @ 16 kg",
     cues: [
       "Incline bench at 30–45°, chest on the pad",
       "Light dumbbells, arms hanging",
       "Elbows back to the hips, squeeze the shoulder blades",
-      "Steady tempo for the whole 20"
+      "Steady tempo for the whole 15"
     ],
     mistake: "Shrugging up towards the ears as you tire.",
     knee: "Feet on the floor behind the bench. Don't kneel on the seat.",
@@ -501,7 +501,7 @@ const dayC = [
   },
   {
     name: "Seated cable row",
-    dose: "3 × 10 @ 40 kg",
+    dose: "3 × 10 @ 45 kg",
     cues: [
       "Sit tall, chest up, neutral spine",
       "Pull the handle to your belly, elbows close",
@@ -517,7 +517,7 @@ const dayC = [
   },
   {
     name: "KB lateral-to-front raise",
-    dose: "3 × 12 @ 4 kg",
+    dose: "3 × 12 @ 5 kg",
     cues: [
       "Light bell, stand tall",
       "Raise out to the side to shoulder height",
@@ -532,10 +532,10 @@ const dayC = [
   },
   {
     name: "Goblet curl to pullover",
-    dose: "3 × 10 @ 16 kg",
+    dose: "3 × 12 @ 16 kg",
     cues: [
       "Curl standing: hold the bell by the horns, elbows pinned to your ribs",
-      "Do 10 curls, then lie back for the pullovers",
+      "Do 12 curls, then lie back for the pullovers",
       "Pullover: bell over the chest, arc it behind your head and back using the lats",
       "16 kg for both parts unless the pullover needs a slightly lighter bell"
     ],
@@ -547,7 +547,7 @@ const dayC = [
   },
   {
     name: "Rope triceps pushdown",
-    dose: "3 × 10",
+    dose: "3 × 12 @ 20 kg",
     cues: [
       "High pulley, rope, elbows pinned to your sides",
       "Push down, spread the rope at the bottom",
@@ -578,7 +578,7 @@ const dayC = [
   },
   {
     name: "Light glute bridge",
-    dose: "3 × 10–12",
+    dose: "3 × 12",
     cues: [
       "On your back, feet flat, knees bent about 90°, heels under the knees",
       "Bodyweight first; a light kettlebell or dumbbell on the hips is optional",
